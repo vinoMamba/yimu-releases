@@ -87,7 +87,9 @@ jobs:
           done
           cp "$assets"/yimu-*.dmg "$assets/yimu-macos.dmg"
           (cd "$assets" && shasum -a 256 ./* > SHA256SUMS)
-          gh release upload "v$VERSION" "$assets"/* --clobber
+          # 工作区检出的是私有源码仓库，gh 不带 --repo 会拿它当目标；
+          # Release 在本仓库，两条 gh 命令都必须显式指回来。
+          gh release upload "v$VERSION" "$assets"/* --clobber --repo "$GITHUB_REPOSITORY"
 
           # 发行说明：release.sh 传来的变更列表，加上每一版都附带的安装说明
           # （未签名应用的首次打开方式）。
@@ -102,4 +104,5 @@ jobs:
             *) flags= ;;
           esac
           gh release edit "v$VERSION" --title "Yimu v$VERSION" \
-            --notes-file "$RUNNER_TEMP/NOTES.md" $flags --draft=false
+            --notes-file "$RUNNER_TEMP/NOTES.md" $flags --draft=false \
+            --repo "$GITHUB_REPOSITORY"
