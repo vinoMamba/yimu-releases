@@ -1,6 +1,7 @@
 # 本仓库只放发布产物：由私有源码仓库 vinoMamba/yimu 的 scripts/release.sh 触发
 # （也可在 Actions 页手动填版本号触发），按版本 tag 检出源码，在公共仓库的免费
-# runner 上构建 macOS 安装包并发布 GitHub Release——公共仓库的标准 runner 不计费，
+# macOS runner 上构建 macOS 与 Windows 的安装包并发布 GitHub Release（Windows 可执行文件
+# 在 macOS 上交叉编译，安装程序用 NSIS 打包）——公共仓库的标准 runner 不计费，
 # macOS 也一样，费用说明见私有仓库的 docs/workflow.md。
 # 工作流日志是公开的：这里只输出构建状态与文件名，不打印源码内容和密钥。
 name: Release
@@ -54,6 +55,11 @@ jobs:
           go-version-file: yimu-desktop/go.mod
           cache-dependency-path: yimu-desktop/go.sum
 
+      - name: Install NSIS for the Windows installer
+        # Windows 安装程序（*-setup-*.exe）用 NSIS 打包；macOS 上没有它时
+        # mygo build 会静默跳过安装程序，所以这一步失败要直接停下来。
+        run: brew install makensis
+
       - name: Check
         run: make -C yimu-desktop check
 
@@ -75,8 +81,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # 与私有仓库 scripts/release.sh 原来的整理逻辑相同：另存一份不带版本号
-          # 的副本给官网下载按钮用，releases/latest/download/yimu-macos.dmg
-          # 始终指向最新正式版。
+          # 的副本给官网下载按钮用，releases/latest/download/yimu-macos.dmg 与
+          # …/yimu-windows.exe 始终指向最新正式版。
           assets="$RUNNER_TEMP/assets"
           mkdir "$assets"
           for platform in $(make -C yimu-desktop -s release-platform | tr ',' ' '); do
@@ -85,7 +91,8 @@ jobs:
               \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' \) \
               -exec cp '{}' "$assets/" \;
           done
-          cp "$assets"/yimu-*.dmg "$assets/yimu-macos.dmg"
+          cp "$assets/yimu-$VERSION.dmg" "$assets/yimu-macos.dmg"
+          cp "$assets/yimu-setup-$VERSION-amd64.exe" "$assets/yimu-windows.exe"
           (cd "$assets" && shasum -a 256 ./* > SHA256SUMS)
           # 工作区检出的是私有源码仓库，gh 不带 --repo 会拿它当目标；
           # Release 在本仓库，两条 gh 命令都必须显式指回来。
